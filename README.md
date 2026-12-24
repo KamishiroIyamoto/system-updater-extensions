@@ -1,0 +1,153 @@
+# system-updater-extensions
+
+A collection of application-specific updater plugins for
+[system-updater](https://github.com/KamishiroIyamoto/system-updater).
+
+The main updater `u` automatically discovers every executable file matching:
+
+```text
+~/.local/bin/update-*
+```
+
+So once you install an extension from this repository, `u` runs it automatically.
+
+---
+
+## Requirements
+
+- [system-updater](https://github.com/KamishiroIyamoto/system-updater)
+
+---
+
+## Available extensions
+
+| Extension | Updates | Requires |
+|---|---|---|
+| `update-ayugram` | [AyuGram Desktop flatpak](https://github.com/0FL01/AyuGramDesktop-flatpak) | `flatpak`, `curl` |
+| `update-rscode` | [rscode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl`, `rscode` |
+
+---
+
+## Installation
+
+### Install all extensions
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/install.sh \
+  -o /tmp/install-extensions.sh
+bash /tmp/install-extensions.sh
+```
+
+### Install specific extensions
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/install.sh \
+  -o /tmp/install-extensions.sh
+bash /tmp/install-extensions.sh ayugram rscode
+```
+
+### List available extensions
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/install.sh \
+  -o /tmp/install-extensions.sh
+bash /tmp/install-extensions.sh --list
+```
+
+### Manual install
+
+```bash
+git clone https://github.com/KamishiroIyamoto/system-updater-extensions.git
+cd system-updater-extensions
+bash install.sh
+```
+
+### Install one extension manually
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/update-ayugram \
+  -o ~/.local/bin/update-ayugram
+chmod +x ~/.local/bin/update-ayugram
+```
+
+---
+
+## Usage
+
+### Update everything
+
+```bash
+u
+```
+
+### Update one extension directly
+
+```bash
+update-ayugram
+update-rscode
+```
+
+### Skip an extension during `u`
+
+```bash
+UPDATE_SKIP_PLUGINS="rscode" u
+```
+
+### Run extensions sequentially
+
+```bash
+UPDATE_JOBS=1 u
+```
+
+---
+
+## Updating extensions
+
+Re-run the installer to refresh installed extensions:
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/install.sh \
+  -o /tmp/install-extensions.sh
+bash /tmp/install-extensions.sh
+```
+
+Or install a single updated extension:
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/update-ayugram \
+  -o ~/.local/bin/update-ayugram
+chmod +x ~/.local/bin/update-ayugram
+```
+
+---
+
+## Uninstall
+
+Remove one extension:
+
+```bash
+rm -f ~/.local/bin/update-ayugram
+```
+
+Remove all extensions:
+
+```bash
+rm -f ~/.local/bin/update-*
+```
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](docs/CONTRIBUTING.md).
+
+---
+
+## License
+
+MIT

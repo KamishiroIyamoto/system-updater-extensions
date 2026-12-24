@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# -----------------------------------------------------------------------------
+# UI
+# -----------------------------------------------------------------------------
+
+UI_NAME="ayugram"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+# -----------------------------------------------------------------------------
+# Configuration
+# -----------------------------------------------------------------------------
+
+APP_ID="com.ayugram.desktop"
+GITHUB_REPO="0FL01/AyuGramDesktop-flatpak"
+
+# -----------------------------------------------------------------------------
+# Update logic
+# -----------------------------------------------------------------------------
+
+_update_ayugram() {
+    if ! flatpak info "$APP_ID" >/dev/null 2>&1; then
+        echo "❌ $APP_ID is not installed in Flatpak."
+        return 1
+    fi
+
+    local date_string
+    date_string="$(
+        flatpak info "$APP_ID" 2>/dev/null |
+            grep -i 'Date:' |
+            head -n 1 |
+            awk '{$1=""; print $0}' |
+            xargs
+    )"
+
+    if [[ -z "$date_string" ]]; then
+        echo "❌ Could not read the build date from flatpak info."
+        return 1
+    fi
+
+    local local_timestamp
+    local_timestamp="$(date -d "$date_string" +%s 2>/dev/null || true)"
+
+    if [[ -z "$local_timestamp" ]]; then
+        echo "❌ Could not parse the build date: $date_string"
+        return 1
+    fi
+
+    echo "📦 Installed build: $(date -d "@$local_timestamp" '+%F %T %Z')"
+
+    local api_url="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
+    local response
+
+    response="$(curl -fsSL "$api_url" 2>/dev/null || true)"
+
+    if [[ -z "$response" ]]; then
+        echo "❌ Could not fetch release data from GitHub."
+        return 1
+    fi
+
+    local tag_name assets
+    tag_name="$(echo "$response" | grep -Po '"tag_name":\s*"\K[^"]*' | head -n 1)"
+    assets="$(echo "$response" | grep -Po '"browser_download_url":\s*"\K[^"]*')"
+
+    if [[ -z "$tag_name" || -z "$assets" ]]; then
+        echo "❌ Could not parse GitHub release information."
+        return 1
+    fi
+
+    local latest_timestamp
+
+    if [[ "$tag_name" =~ -([0-9]{14})$ ]]; then
+        local timestamp_string="${BASH_REMATCH[1]}"
+        latest_timestamp="$(
+            date -d \
+                "${timestamp_string:0:8} ${timestamp_string:8:2}:${timestamp_string:10:2}:${timestamp_string:12:2}" \
+                +%s 2>/dev/null || true
+        )"
+    else
+        echo "❌ Could not extract a timestamp from tag: $tag_name"
+        return 1
+    fi
+
+    if [[ -z "$latest_timestamp" ]]; then
+        echo "❌ Could not parse the timestamp from tag: $tag_name"
+        return 1
+    fi
+
+    echo "🌐 Latest release: $tag_name"
+    echo "   Build time:    $(date -d "@$latest_timestamp" '+%F %T %Z')"
+
+    if (( latest_timestamp <= local_timestamp )); then
+        echo "✅ Already up to date."
+        return 0
+    fi
+
+    echo "🚀 Update available."
+
+    local current_installation=""
+
+    if flatpak list --system --columns=application 2>/dev/null | grep -qx "$APP_ID"; then
+        current_installation="system"
+    elif flatpak list --user --columns=application 2>/dev/null | grep -qx "$APP_ID"; then
+        current_installation="user"
+    fi
+
+    local flatpak_url=""
+
+    for url in $assets; do
+        if [[ "$url" == *".flatpak" && "$url" == *"$tag_name"* ]]; then
+            flatpak_url="$url"
+            break
+        fi
+    done
+
+    if [[ -z "$flatpak_url" ]]; then
+        echo "❌ No .flatpak asset found for tag $tag_name."
+        return 1
+    fi
+
+    echo "⬇️  Downloading: $flatpak_url"
+
+    local temporary_file="/tmp/ayugram-update-${tag_name}.flatpak"
+
+    curl -fsSL -o "$temporary_file" "$flatpak_url" || {
+        echo "❌ Download failed."
+        return 1
+    }
+
+    echo "📦 Installing..."
+
+    local return_code=0
+
+    if [[ "$current_installation" == "system" ]]; then
+        sudo flatpak uninstall --system --noninteractive -y "$APP_ID" 2>/dev/null || true
+        sudo flatpak install --system --noninteractive --bundle "$temporary_file" || return_code=$?
+    elif [[ "$current_installation" == "user" ]]; then
+        flatpak uninstall --user --noninteractive -y "$APP_ID" 2>/dev/null || true
+        flatpak install --user --noninteractive --bundle "$temporary_file" || return_code=$?
+    else
+        if [[ -w "/var/lib/flatpak" ]]; then
+            sudo flatpak install --system --noninteractive --bundle "$temporary_file" || return_code=$?
+        else
+            flatpak install --user --noninteractive --bundle "$temporary_file" || return_code=$?
+        fi
+    fi
+
+    rm -f "$temporary_file"
+
+    if (( return_code != 0 )); then
+        echo "❌ Installation failed."
+        return 1
+    fi
+
+    echo "🎉 Updated to $tag_name."
+    return 0
+}
+
+# -----------------------------------------------------------------------------
+# Main
+# -----------------------------------------------------------------------------
+
+header "AyuGram Desktop update"
+
+ensure_sudo
+
+step_fn "💬 AyuGram: check and update" _update_ayugram || true
+
+footer

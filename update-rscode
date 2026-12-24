@@ -1,0 +1,121 @@
+#!/bin/bash
+set -euo pipefail
+
+# -----------------------------------------------------------------------------
+# UI
+# -----------------------------------------------------------------------------
+
+UI_NAME="rscode"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+# -----------------------------------------------------------------------------
+# Configuration
+# -----------------------------------------------------------------------------
+
+REPO="rokartur/rscode"
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+ASSET_PATTERN="linux-x64.deb"
+
+TMP_DIR="$(mktemp -d)"
+
+_script_cleanup() {
+    rm -rf "$TMP_DIR"
+}
+
+# -----------------------------------------------------------------------------
+# Update logic
+# -----------------------------------------------------------------------------
+
+_update_rscode() {
+    if ! command -v rscode >/dev/null 2>&1; then
+        echo "❌ rscode was not found in PATH."
+        return 1
+    fi
+
+    local current_version
+    current_version="$(
+        rscode --version 2>/dev/null |
+            grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' |
+            head -n 1 ||
+            true
+    )"
+
+    if [[ -z "$current_version" ]]; then
+        echo "❌ Could not determine the current rscode version."
+        return 1
+    fi
+
+    local release_json
+    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+
+    if [[ -z "$release_json" ]]; then
+        echo "❌ Could not fetch release data from GitHub."
+        return 1
+    fi
+
+    local latest_version
+    latest_version="$(
+        echo "$release_json" |
+            grep -m 1 '"tag_name"' |
+            sed -E 's/.*"v?([^"]+)".*/\1/'
+    )"
+
+    if [[ -z "$latest_version" ]]; then
+        echo "❌ Could not parse the latest release tag."
+        return 1
+    fi
+
+    echo "📦 Current version: $current_version"
+    echo "🌐 Latest version:  $latest_version"
+
+    if [[ "$current_version" == "$latest_version" ]]; then
+        echo "✅ Already up to date."
+        return 0
+    fi
+
+    echo "🚀 Update available: $current_version → $latest_version"
+
+    local deb_url
+    deb_url="$(
+        echo "$release_json" |
+            grep -oE "https://[^\"]+${ASSET_PATTERN}" |
+            head -n 1
+    )"
+
+    if [[ -z "$deb_url" ]]; then
+        echo "❌ No x64 .deb asset found in the latest release."
+        return 1
+    fi
+
+    local deb_file="${TMP_DIR}/RSCode-${latest_version}-linux-x64.deb"
+
+    echo "⬇️  Downloading: $deb_url"
+
+    curl -fsSL -o "$deb_file" "$deb_url" || {
+        echo "❌ Download failed."
+        return 1
+    }
+
+    echo "📦 Installing rscode ${latest_version}..."
+
+    sudo apt install -y "$deb_file" || {
+        echo "❌ Installation failed."
+        return 1
+    }
+
+    echo "🎉 rscode updated to ${latest_version}."
+    return 0
+}
+
+# -----------------------------------------------------------------------------
+# Main
+# -----------------------------------------------------------------------------
+
+header "rscode update"
+
+ensure_sudo
+
+step_fn "🎨 rscode: check and update" _update_rscode || true
+
+footer
