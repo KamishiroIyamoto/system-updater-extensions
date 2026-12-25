@@ -25,9 +25,10 @@ So once you install an extension from this repository, `u` runs it automatically
 
 | Extension | Updates | Requires |
 |---|---|---|
-| `update-ayugram-flatpak` | AyuGram Desktop flatpak | `flatpak`, `curl` |
-| `update-rscode-deb` | rscode `.deb` | `apt`, `curl` |
-| `update-opencode-archive` | OpenCode CLI | `curl` |
+| `update-opencode-deb` | [OpenCode](https://github.com/anomalyco/opencode) | `apt`, `curl` |
+| `update-opencode-archive` | [OpenCode](https://github.com/anomalyco/opencode) | `curl` |
+| `update-rscode-deb` | [rscode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl` |
+| `update-ayugram-flatpak` | [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) | `flatpak`, `curl` |
 
 ---
 
