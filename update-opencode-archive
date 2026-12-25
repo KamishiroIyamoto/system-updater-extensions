@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # shellcheck disable=SC2034
-UI_NAME="opencode"
+UI_NAME="opencode-archive"
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/update-ui.sh"
 
@@ -41,6 +41,6 @@ _update_opencode() {
     fi
 }
 
-header "OpenCode update"
-step_fn "💻 OpenCode: check and update" _update_opencode
+header "OpenCode (archive) update"
+step_fn "💻 OpenCode (archive): check and update" _update_opencode
 footer

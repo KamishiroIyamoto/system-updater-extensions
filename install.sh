@@ -118,6 +118,12 @@ Usage: install.sh [extension ...]
 
 Install one or more system-updater extensions.
 
+Extensions are named:
+  <package>-<method>
+
+Example:
+  opencode-archive
+
 Available extensions are discovered from:
   ${REPO_OWNER}/${REPO_NAME}@${BRANCH}
 
@@ -127,9 +133,10 @@ Options:
   --help, -h    Show this help
 
 Examples:
-  install.sh                      # install everything
-  install.sh ayugram              # install one
-  install.sh ayugram rscode       # install specific ones
+  install.sh                        # install everything
+  install.sh ayugram-flatpak        # install one specific method
+  install.sh ayugram                # install every ayugram method
+  install.sh ayugram rscode-deb     # install specific extensions
 
 Extensions are installed to:
   ${INSTALL_BIN}
@@ -156,6 +163,36 @@ install_extension() {
     echo "✅ Installed: ${destination}"
 }
 
+resolve_selection() {
+    local -a resolved=()
+    local name avail matched
+
+    for name in "${SELECTED[@]}"; do
+        if is_available "$name"; then
+            resolved+=("$name")
+            continue
+        fi
+
+        matched=0
+        for avail in "${AVAILABLE[@]}"; do
+            if [[ "$avail" == "$name-"* ]]; then
+                resolved+=("$avail")
+                matched=1
+            fi
+        done
+
+        if (( matched == 0 )); then
+            echo "❌ Unknown extension: ${name}" >&2
+            echo "" >&2
+            echo "Available:" >&2
+            list_extensions >&2
+            exit 1
+        fi
+    done
+
+    SELECTED=("${resolved[@]}")
+}
+
 # -----------------------------------------------------------------------------
 # Argument parsing
 # -----------------------------------------------------------------------------
@@ -177,7 +214,7 @@ for arg in "$@"; do
             echo ""
             list_extensions
             echo ""
-            echo "Descriptions are in README.md."
+            echo "Description in README.md."
             exit 0
             ;;
         --all|-a)
@@ -203,17 +240,9 @@ discover_extensions || exit 1
 
 if (( FORCE_ALL == 1 )) || (( ${#SELECTED[@]} == 0 )); then
     SELECTED=("${AVAILABLE[@]}")
+else
+    resolve_selection
 fi
-
-for name in "${SELECTED[@]}"; do
-    if ! is_available "$name"; then
-        echo "❌ Unknown extension: ${name}" >&2
-        echo "" >&2
-        echo "Available:" >&2
-        list_extensions >&2
-        exit 1
-    fi
-done
 
 mkdir -p "$INSTALL_BIN"
 

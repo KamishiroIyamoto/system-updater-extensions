@@ -7,7 +7,7 @@ available to everyone who uses the installer.
 
 If you only want a private `update-*` script on your own machine, you do not
 need this file - see the **Adding your own extension** section in
-[README.md](../README.md). Local scripts are discovered by `u` automatically.
+[README.md](README.md). Local scripts are discovered by `u` automatically.
 
 ---
 
@@ -41,19 +41,69 @@ shellcheck install.sh update-*
 
 ---
 
+## Naming
+
+Every extension file must be named:
+
+```text
+update-{package}-{method}
+```
+
+Rules:
+
+- `{package}` is lowercase, no spaces, no dots.
+- `{method}` is lowercase, no spaces, no dots.
+- Both parts are required.
+- The separator is a single hyphen.
+
+Common methods:
+
+| Method | Meaning |
+|---|---|
+| `flatpak` | Flatpak application |
+| `snap` | Snap package |
+| `deb` | Debian package installed via `apt` |
+| `rpm` | RPM package |
+| `appimage` | AppImage binary |
+| `archive` | Any archive |
+| `self` | Application has its own updater |
+| `script` | Official install script |
+
+If you are unsure of the method, pick the one that most closely matches how
+the package was installed on the user's machine.
+
+### Multiple methods for the same package
+
+You can add several extensions for the same `{package}` with different
+`{method}` suffixes. For example:
+
+```text
+update-opencode-archive
+update-opencode-deb
+update-opencode-appimage
+```
+
+Each extension is independent and installed separately. Users pick the one
+that matches their installation.
+
+Do not try to auto-detect the method inside one plugin. Use separate files.
+`u` shows every installed method in its output, and users can skip any
+unwanted method with `UPDATE_SKIP_PLUGINS`.
+
+---
+
 ## Adding a new extension to this repository
 
 1. Fork this repository.
-2. Create `update-<name>` at the repository root.
-3. Make sure it follows the plugin contract in [README.md](../README.md).
+2. Create `update-{package}-{method}` at the repository root.
+3. Make sure it follows the plugin contract in [README.md](README.md).
 4. Add a row to the **Available extensions** table in `README.md`.
 5. Open a pull request.
 
-You do **not** need to edit `install.sh`.
-
-`install.sh` discovers `update-*` files automatically through the GitHub
-trees API. The only place where the extension is described to users is the
-**Available extensions** table in `README.md`.
+You do **not** need to edit `install.sh`. `install.sh` discovers
+`update-*` files automatically through the GitHub trees API. The only
+place where the extension is described to users is the **Available
+extensions** table in `README.md`.
 
 ---
 
@@ -61,7 +111,9 @@ trees API. The only place where the extension is described to users is the
 
 - Use `#!/bin/bash` or `#!/usr/bin/env bash`.
 - Use `set -euo pipefail`.
-- Set a unique `UI_NAME`.
+- Use `update-{package}-{method}` naming.
+- Set a unique `UI_NAME` to the full `<package>-<method>` string.
+  For example, `UI_NAME="ayugram-flatpak"`.
 - Add `# shellcheck disable=SC2034` above `UI_NAME="..."`. ShellCheck does
   not follow `source`, so it cannot see that `UI_NAME` is used inside
   `update-ui.sh`.
@@ -69,88 +121,32 @@ trees API. The only place where the extension is described to users is the
 - Do not call `exit` inside the update function.
 - Do not set a custom `trap EXIT`; use `_script_cleanup()` instead.
 - Prefer `✅` for success, `❌` for failure, `⚠️` for warnings.
+- Do not use `✓`, `✗`, `◆`, `⚠`, `⏳`.
+- Call `report_updates "..."` only when the package was actually updated.
 - Keep output user-friendly.
 - Write detailed logs to the log file, not to the terminal.
 
-### Minimal content
+---
+
+## Testing
+
+Test the installer:
 
 ```bash
-#!/bin/bash
-set -euo pipefail
-
-# shellcheck disable=SC2034
-UI_NAME="myapp"
-source "$HOME/.local/lib/update-ui.sh"
-
-_update_myapp() {
-    echo "Updating myapp..."
-    # Your update logic goes here.
-}
-
-header "MyApp update"
-ensure_sudo
-step_fn "🚀 MyApp: check and update" _update_myapp || true
-footer
+bash install.sh --list
+bash install.sh <full-name>
+bash install.sh <package>
 ```
 
-### Shared UI functions
-
-| Function | Purpose |
-|---|---|
-| `header "Title"` | Print the top banner |
-| `step "Label" cmd args...` | Run a command as a step |
-| `step_fn "Label" fn_name` | Run a function as a step |
-| `footer` | Print the bottom banner |
-| `ensure_sudo` | Prompt for sudo once and keep it alive |
-| `info "message"` | Print an info line |
-| `warn "message"` | Print a warning |
-
-### Cleanup
-
-If your plugin creates temporary files:
+Test the extension directly:
 
 ```bash
-TMP_DIR="$(mktemp -d)"
-
-_script_cleanup() {
-    rm -rf "$TMP_DIR"
-}
+~/.local/bin/update-<package>-<method>
 ```
 
-The library calls `_script_cleanup` automatically on exit.
-
-### Avoiding package-manager conflicts
-
-`u` runs plugins after APT, Flatpak, and Snap updates. Plugins can therefore safely use those package managers.
-
-Two plugins can still conflict with each other if both call `apt` or `flatpak` simultaneously. If that happens:
+Test through the main updater:
 
 ```bash
-UPDATE_JOBS=1 u
-```
-
-or:
-
-```bash
-UPDATE_SKIP_PLUGINS="one two" u
-```
-
-### Naming
-
-Use a clear name:
-
-```text
-update-ayugram
-update-rscode
-update-myapp
-```
-
-`u` displays the name without the `update-` prefix.
-
-### Testing
-
-```bash
-~/.local/bin/update-myapp
 u
 ```
 
@@ -168,8 +164,9 @@ Before opening a pull request:
 
 - run ShellCheck on `install.sh` and every `update-*`
 - test `install.sh --list`
-- test `install.sh <name>`
-- test `update-<name>` directly
+- test `install.sh <full-name>`
+- test `install.sh <package>`
+- test `update-<package>-<method>` directly
 - update the **Available extensions** table in `README.md`
 
 ---
@@ -177,7 +174,7 @@ Before opening a pull request:
 ## Commit messages
 
 ```text
-feat: add update-myapp
+feat: add update-myapp-archive
 fix: handle missing flatpak
 docs: update README
 ```

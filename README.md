@@ -25,9 +25,9 @@ So once you install an extension from this repository, `u` runs it automatically
 
 | Extension | Updates | Requires |
 |---|---|---|
-| `update-opencode` | [OpenCode](https://github.com/anomalyco/opencode/) | `curl` |
-| `update-rscode` | [rscode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl` |
-| `update-ayugram` | [AyuGram Desktop flatpak](https://github.com/0FL01/AyuGramDesktop-flatpak) | `flatpak`, `curl` |
+| `update-ayugram-flatpak` | AyuGram Desktop flatpak | `flatpak`, `curl` |
+| `update-rscode-deb` | rscode `.deb` | `apt`, `curl` |
+| `update-opencode-archive` | OpenCode CLI | `curl` |
 
 ---
 
@@ -45,18 +45,21 @@ bash /tmp/install-extensions.sh
 ### Install specific extensions
 
 ```bash
-curl -fsSL \
-  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/install.sh \
-  -o /tmp/install-extensions.sh
-bash /tmp/install-extensions.sh ayugram rscode
+bash /tmp/install-extensions.sh ayugram-flatpak rscode-deb
+```
+
+### Install every method for one package
+
+The installer also accepts just the package name. It installs every
+`<package>-*` extension it finds:
+
+```bash
+bash /tmp/install-extensions.sh ayugram
 ```
 
 ### List available extensions
 
 ```bash
-curl -fsSL \
-  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/install.sh \
-  -o /tmp/install-extensions.sh
 bash /tmp/install-extensions.sh --list
 ```
 
@@ -72,9 +75,9 @@ bash install.sh
 
 ```bash
 curl -fsSL \
-  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/update-ayugram \
-  -o ~/.local/bin/update-ayugram
-chmod +x ~/.local/bin/update-ayugram
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/update-ayugram-flatpak \
+  -o ~/.local/bin/update-ayugram-flatpak
+chmod +x ~/.local/bin/update-ayugram-flatpak
 ```
 
 ---
@@ -90,14 +93,16 @@ u
 ### Update one extension directly
 
 ```bash
-update-ayugram
-update-rscode
+update-{package-name}
 ```
 
 ### Skip an extension during `u`
 
+You can skip by full name, or by package prefix:
+
 ```bash
-UPDATE_SKIP_PLUGINS="rscode" u
+UPDATE_SKIP_PLUGINS="rscode-deb" u       # skip one method
+UPDATE_SKIP_PLUGINS="rscode"     u       # skip every rscode-* extension
 ```
 
 ### Run extensions sequentially
@@ -123,9 +128,9 @@ Or install a single updated extension:
 
 ```bash
 curl -fsSL \
-  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/update-ayugram \
-  -o ~/.local/bin/update-ayugram
-chmod +x ~/.local/bin/update-ayugram
+  https://raw.githubusercontent.com/KamishiroIyamoto/system-updater-extensions/main/update-ayugram-flatpak \
+  -o ~/.local/bin/update-ayugram-flatpak
+chmod +x ~/.local/bin/update-ayugram-flatpak
 ```
 
 ---
@@ -135,7 +140,7 @@ chmod +x ~/.local/bin/update-ayugram
 Remove one extension:
 
 ```bash
-rm -f ~/.local/bin/update-ayugram
+rm -f ~/.local/bin/update-ayugram-flatpak
 ```
 
 Remove all extensions:

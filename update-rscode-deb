@@ -2,13 +2,12 @@
 set -euo pipefail
 
 # shellcheck disable=SC2034
-UI_NAME="rscode"
+UI_NAME="rscode-deb"
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/update-ui.sh"
 
 REPO="rokartur/rscode"
 API_URL="https://api.github.com/repos/${REPO}/releases/latest"
-ASSET_PATTERN="linux-x64.deb"
 
 TMP_DIR="$(mktemp -d)"
 
@@ -34,6 +33,10 @@ _update_rscode() {
         echo "❌ Could not determine the current rscode version."
         return 1
     fi
+
+    local arch
+    arch="$(detect_arch)"
+    echo "📦 Architecture: $arch"
 
     local release_json
     release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
@@ -65,21 +68,31 @@ _update_rscode() {
 
     echo "🚀 Update available: $current_version → $latest_version"
 
-    local deb_url
-    deb_url="$(
-        echo "$release_json" |
-            grep -oE "https://[^\"]+${ASSET_PATTERN}" |
-            head -n 1
-    )"
+    local deb_url=""
+    local matched_alias=""
+
+    for alias in $(detect_arch_aliases); do
+        deb_url="$(
+            echo "$release_json" |
+                grep -oE "https://[^\"]+linux[-_]${alias}\.deb" |
+                head -n 1
+        )"
+
+        if [[ -n "$deb_url" ]]; then
+            matched_alias="$alias"
+            break
+        fi
+    done
 
     if [[ -z "$deb_url" ]]; then
-        echo "❌ No x64 .deb asset found in the latest release."
+        echo "❌ No .deb asset found for architecture: $arch"
+        echo "   Tried aliases: $(detect_arch_aliases | tr ' ' ',')"
         return 1
     fi
 
-    local deb_file="${TMP_DIR}/RSCode-${latest_version}-linux-x64.deb"
+    echo "⬇️  Downloading ($matched_alias): $deb_url"
 
-    echo "⬇️  Downloading: $deb_url"
+    local deb_file="${TMP_DIR}/RSCode-${latest_version}-linux-${matched_alias}.deb"
 
     curl -fsSL -o "$deb_file" "$deb_url" || {
         echo "❌ Download failed."
@@ -98,7 +111,7 @@ _update_rscode() {
     return 0
 }
 
-header "rscode update"
+header "rscode (deb) update"
 ensure_sudo
-step_fn "🎨 rscode: check and update" _update_rscode
+step_fn "🎨 rscode (deb): check and update" _update_rscode
 footer

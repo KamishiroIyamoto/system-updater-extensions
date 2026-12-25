@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # shellcheck disable=SC2034
-UI_NAME="ayugram"
+UI_NAME="ayugram-flatpak"
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/update-ui.sh"
 
@@ -148,7 +148,7 @@ _update_ayugram() {
     return 0
 }
 
-header "AyuGram Desktop update"
+header "AyuGram Desktop (flatpak) update"
 ensure_sudo
-step_fn "💬 AyuGram: check and update" _update_ayugram
+step_fn "💬 AyuGram (flatpak): check and update" _update_ayugram
 footer
