@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck disable=SC2034
+UI_NAME="opencode"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+_update_opencode() {
+    local opencode_bin=""
+
+    if command -v opencode >/dev/null 2>&1; then
+        opencode_bin="$(command -v opencode)"
+    elif [[ -x "$HOME/.opencode/bin/opencode" ]]; then
+        opencode_bin="$HOME/.opencode/bin/opencode"
+        export PATH="$HOME/.opencode/bin:$PATH"
+    else
+        echo "❌ OpenCode was not found in PATH or ~/.opencode/bin."
+        return 1
+    fi
+
+    echo "📦 OpenCode binary: $opencode_bin"
+
+    local before=""
+    before="$("$opencode_bin" --version 2>/dev/null || true)"
+    if [[ -n "$before" ]]; then
+        echo "📦 Current version: $before"
+    fi
+
+    echo "🚀 Running: $opencode_bin upgrade"
+    "$opencode_bin" upgrade
+
+    local after=""
+    after="$("$opencode_bin" --version 2>/dev/null || true)"
+    if [[ -n "$after" ]]; then
+        echo "📦 New version: $after"
+    fi
+
+    if [[ -n "$before" && -n "$after" && "$before" != "$after" ]]; then
+        report_updates "$before → $after"
+    fi
+}
+
+header "OpenCode update"
+step_fn "💻 OpenCode: check and update" _update_opencode
+footer

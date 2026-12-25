@@ -166,26 +166,25 @@ FORCE_ALL=0
 for arg in "$@"; do
     case "$arg" in
         --help|-h)
+            echo ""
             usage
             exit 0
             ;;
         --list|-l)
             discover_extensions || exit 1
-            echo "Available extensions:"
+            echo ""
+            echo "✅ Available extensions:"
             echo ""
             list_extensions
             echo ""
             echo "Descriptions are in README.md."
-            echo ""
-            echo "Install with:"
-            echo "  install.sh                 # install all"
-            echo "  install.sh <name> [...]    # install specific"
             exit 0
             ;;
         --all|-a)
             FORCE_ALL=1
             ;;
         -*)
+            echo ""
             echo "❌ Unknown option: $arg" >&2
             usage >&2
             exit 1

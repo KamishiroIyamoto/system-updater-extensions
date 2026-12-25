@@ -1,5 +1,7 @@
 # system-updater-extensions
 
+[![ShellCheck](https://img.shields.io/github/actions/workflow/status/KamishiroIyamoto/system-updater-extensions/shellcheck.yml?label=ShellCheck&logo=github&logoColor=white)](https://github.com/KamishiroIyamoto/system-updater-extensions/actions/workflows/shellcheck.yml)
+
 A collection of application-specific updater plugins for
 [system-updater](https://github.com/KamishiroIyamoto/system-updater).
 
@@ -23,8 +25,9 @@ So once you install an extension from this repository, `u` runs it automatically
 
 | Extension | Updates | Requires |
 |---|---|---|
+| `update-opencode` | [OpenCode](https://github.com/anomalyco/opencode/) | `curl` |
+| `update-rscode` | [rscode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl` |
 | `update-ayugram` | [AyuGram Desktop flatpak](https://github.com/0FL01/AyuGramDesktop-flatpak) | `flatpak`, `curl` |
-| `update-rscode` | [rscode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl`, `rscode` |
 
 ---
 

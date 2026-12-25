@@ -1,17 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# -----------------------------------------------------------------------------
-# UI
-# -----------------------------------------------------------------------------
-
+# shellcheck disable=SC2034
 UI_NAME="rscode"
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/update-ui.sh"
-
-# -----------------------------------------------------------------------------
-# Configuration
-# -----------------------------------------------------------------------------
 
 REPO="rokartur/rscode"
 API_URL="https://api.github.com/repos/${REPO}/releases/latest"
@@ -22,10 +15,6 @@ TMP_DIR="$(mktemp -d)"
 _script_cleanup() {
     rm -rf "$TMP_DIR"
 }
-
-# -----------------------------------------------------------------------------
-# Update logic
-# -----------------------------------------------------------------------------
 
 _update_rscode() {
     if ! command -v rscode >/dev/null 2>&1; then
@@ -105,17 +94,11 @@ _update_rscode() {
     }
 
     echo "🎉 rscode updated to ${latest_version}."
+    report_updates "$current_version → $latest_version"
     return 0
 }
 
-# -----------------------------------------------------------------------------
-# Main
-# -----------------------------------------------------------------------------
-
 header "rscode update"
-
 ensure_sudo
-
-step_fn "🎨 rscode: check and update" _update_rscode || true
-
+step_fn "🎨 rscode: check and update" _update_rscode
 footer

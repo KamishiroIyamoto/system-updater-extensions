@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# -----------------------------------------------------------------------------
-# UI
-# -----------------------------------------------------------------------------
-
+# shellcheck disable=SC2034
 UI_NAME="ayugram"
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/update-ui.sh"
 
-# -----------------------------------------------------------------------------
-# Configuration
-# -----------------------------------------------------------------------------
-
 APP_ID="com.ayugram.desktop"
 GITHUB_REPO="0FL01/AyuGramDesktop-flatpak"
-
-# -----------------------------------------------------------------------------
-# Update logic
-# -----------------------------------------------------------------------------
 
 _update_ayugram() {
     if ! flatpak info "$APP_ID" >/dev/null 2>&1; then
@@ -155,17 +144,11 @@ _update_ayugram() {
     fi
 
     echo "🎉 Updated to $tag_name."
+    report_updates "updated to $tag_name"
     return 0
 }
 
-# -----------------------------------------------------------------------------
-# Main
-# -----------------------------------------------------------------------------
-
 header "AyuGram Desktop update"
-
 ensure_sudo
-
-step_fn "💬 AyuGram: check and update" _update_ayugram || true
-
+step_fn "💬 AyuGram: check and update" _update_ayugram
 footer
