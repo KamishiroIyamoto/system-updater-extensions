@@ -29,6 +29,8 @@ So once you install an extension from this repository, `u` runs it automatically
 | `update-opencode-archive` | [OpenCode](https://github.com/anomalyco/opencode) | `curl` |
 | `update-rscode-deb` | [rscode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl` |
 | `update-ayugram-flatpak` | [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) | `flatpak`, `curl` |
+| `update-mtproxy-checker-gui-deb` | [MTProxy Checker GUI](https://github.com/KamishiroIyamoto/mtproxy-checker-gui) `.deb` | `apt`, `curl` |
+| `update-mtproxy-checker-deb` | [MTProxy Checker CLI](https://github.com/KamishiroIyamoto/mtproxy-checker) `.deb` | `apt`, `curl` |
 
 ---
 

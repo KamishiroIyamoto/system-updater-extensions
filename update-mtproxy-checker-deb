@@ -1,0 +1,113 @@
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck disable=SC2034
+UI_NAME="mtproxy-checker-deb"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+REPO="KamishiroIyamoto/mtproxy-checker"
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+PKG_NAME="mtproxy-checker"
+
+TMP_DIR="$(mktemp -d)"
+
+_script_cleanup() {
+    rm -rf "$TMP_DIR"
+}
+
+_get_installed_version() {
+    local version
+    if version="$(dpkg-query -W -f='${Version}' "$PKG_NAME" 2>/dev/null)"; then
+        echo "$version"
+        return 0
+    fi
+    return 1
+}
+
+_update_mtproxy_checker() {
+    local installed_version
+    if ! installed_version="$(_get_installed_version)"; then
+        echo "❌ ${PKG_NAME} is not installed via dpkg."
+        return 1
+    fi
+
+    echo "📦 Installed version: $installed_version"
+
+    local arch
+    arch="$(detect_arch)"
+    echo "📦 Architecture: $arch"
+
+    local release_json
+    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+
+    if [[ -z "$release_json" ]]; then
+        echo "❌ Could not fetch release data from GitHub."
+        return 1
+    fi
+
+    local latest_version
+    latest_version="$(
+        echo "$release_json" |
+            grep -m 1 '"tag_name"' |
+            sed -E 's/.*"v?([^"]+)".*/\1/'
+    )"
+
+    if [[ -z "$latest_version" ]]; then
+        echo "❌ Could not parse the latest release tag."
+        return 1
+    fi
+
+    echo "🌐 Latest version:    $latest_version"
+
+    if dpkg --compare-versions "$installed_version" ge "$latest_version"; then
+        echo "✅ Already up to date."
+        return 0
+    fi
+
+    echo "🚀 Update available: $installed_version → $latest_version"
+
+    local asset_name="${PKG_NAME}_${latest_version}_linux_${arch}.deb"
+
+    local deb_url
+    deb_url="$(
+        echo "$release_json" |
+            grep -oE "https://[^\"]+${asset_name}" |
+            head -n 1
+    )"
+
+    if [[ -z "$deb_url" ]]; then
+        echo "❌ No ${asset_name} asset found in the latest release."
+        return 1
+    fi
+
+    local deb_file="${TMP_DIR}/${asset_name}"
+
+    echo "⬇️  Downloading: $deb_url"
+    curl -fsSL -o "$deb_file" "$deb_url" || {
+        echo "❌ Download failed."
+        return 1
+    }
+
+    echo "📦 Installing ${asset_name}..."
+    sudo apt install -y "$deb_file" || {
+        echo "❌ Installation failed."
+        return 1
+    }
+
+    local new_version
+    if new_version="$(_get_installed_version)"; then
+        echo "🎉 MTProxy Checker updated to ${new_version}."
+        report_updates "${installed_version} → ${new_version}"
+    else
+        echo "🎉 MTProxy Checker updated to ${latest_version}."
+        report_updates "${installed_version} → ${latest_version}"
+    fi
+
+    return 0
+}
+
+header "MTProxy Checker (deb) update"
+ensure_sudo
+step_fn "💻 MTProxy Checker (deb): check and update" _update_mtproxy_checker
+footer
