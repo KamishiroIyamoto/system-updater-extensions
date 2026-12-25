@@ -8,7 +8,6 @@ source "$HOME/.local/lib/update-ui.sh"
 
 REPO="anomalyco/opencode"
 API_URL="https://api.github.com/repos/${REPO}/releases/latest"
-
 PKG_CANDIDATES=("opencode" "opencode-desktop")
 
 TMP_DIR="$(mktemp -d)"
@@ -37,7 +36,6 @@ _update_opencode() {
         echo "   Tried packages: ${PKG_CANDIDATES[*]}"
         return 1
     fi
-
     echo "📦 Installed version: $installed_version"
 
     local arch
@@ -52,18 +50,25 @@ _update_opencode() {
         return 1
     fi
 
-    local latest_version
-    latest_version="$(
+    local tag_name
+    tag_name="$(
         echo "$release_json" |
             grep -m 1 '"tag_name"' |
-            sed -E 's/.*"v?([^"]+)".*/\1/'
+            sed -E 's/.*"tag_name":[[:space:]]*"v?([^"]+)".*/\1/'
     )"
 
-    if [[ -z "$latest_version" ]]; then
+    if [[ -z "$tag_name" ]]; then
         echo "❌ Could not parse the latest release tag."
         return 1
     fi
 
+    if [[ ! "$tag_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "❌ Latest release tag is not a semantic version: $tag_name"
+        echo "   Skipping the update to avoid installing a wrong package."
+        return 1
+    fi
+
+    local latest_version="$tag_name"
     echo "🌐 Latest version:    $latest_version"
 
     if dpkg --compare-versions "$installed_version" ge "$latest_version"; then
@@ -78,7 +83,7 @@ _update_opencode() {
     local deb_url
     deb_url="$(
         echo "$release_json" |
-            grep -oE "https://[^\"]+${asset_name}" |
+            grep -oP '"browser_download_url":[[:space:]]*"\K[^"]*'"${asset_name}" |
             head -n 1
     )"
 
