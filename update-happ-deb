@@ -1,0 +1,135 @@
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck disable=SC2034
+UI_NAME="happ-deb"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+REPO="Happ-proxy/happ-desktop"
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+
+PKG_CANDIDATES=("happ" "happ-desktop")
+
+TMP_DIR="$(mktemp -d)"
+
+_script_cleanup() {
+    rm -rf "$TMP_DIR"
+}
+
+_get_installed_version() {
+    local pkg version
+
+    for pkg in "${PKG_CANDIDATES[@]}"; do
+        if version="$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null)"; then
+            echo "$version"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+_update_happ() {
+    local installed_version
+    if ! installed_version="$(_get_installed_version)"; then
+        echo "❌ Happ is not installed via dpkg."
+        echo "   Tried packages: ${PKG_CANDIDATES[*]}"
+        return 1
+    fi
+
+    echo "📦 Installed version: $installed_version"
+
+    local arch
+    arch="$(detect_arch)"
+    echo "📦 Architecture: $arch"
+
+    local release_json
+    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+
+    if [[ -z "$release_json" ]]; then
+        echo "❌ Could not fetch release data from GitHub."
+        return 1
+    fi
+
+    local latest_version
+    latest_version="$(
+        echo "$release_json" |
+            grep -m 1 '"tag_name"' |
+            sed -E 's/.*"v?([^"]+)".*/\1/'
+    )"
+
+    if [[ -z "$latest_version" ]]; then
+        echo "❌ Could not parse the latest release tag."
+        return 1
+    fi
+
+    # Тег должен быть похож на версию, иначе не сможем сравнить через dpkg.
+    if [[ ! "$latest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "❌ Latest release tag is not a semantic version: $latest_version"
+        echo "   Skipping the update to avoid installing a wrong package."
+        return 1
+    fi
+
+    echo "🌐 Latest version:    $latest_version"
+
+    if dpkg --compare-versions "$installed_version" ge "$latest_version"; then
+        echo "✅ Already up to date."
+        return 0
+    fi
+
+    echo "🚀 Update available: $installed_version → $latest_version"
+
+    local deb_url=""
+    local matched_alias=""
+
+    for alias in $(detect_arch_aliases); do
+        deb_url="$(
+            echo "$release_json" |
+                grep -oP '"browser_download_url":[[:space:]]*"\K[^"]*'"Happ\.linux\.${alias}\.deb" |
+                head -n 1
+        )"
+
+        if [[ -n "$deb_url" ]]; then
+            matched_alias="$alias"
+            break
+        fi
+    done
+
+    if [[ -z "$deb_url" ]]; then
+        echo "❌ No Happ.linux.*.deb asset found for architecture: $arch"
+        echo "   Tried aliases: $(detect_arch_aliases | tr ' ' ',')"
+        return 1
+    fi
+
+    local asset_name="Happ.linux.${matched_alias}.deb"
+    local deb_file="${TMP_DIR}/${asset_name}"
+
+    echo "⬇️  Downloading (${matched_alias}): $deb_url"
+    curl -fsSL -o "$deb_file" "$deb_url" || {
+        echo "❌ Download failed."
+        return 1
+    }
+
+    echo "📦 Installing ${asset_name}..."
+    sudo apt install -y "$deb_file" || {
+        echo "❌ Installation failed."
+        return 1
+    }
+
+    local new_version
+    if new_version="$(_get_installed_version)"; then
+        echo "🎉 Happ updated to ${new_version}."
+        report_updates "${installed_version} → ${new_version}"
+    else
+        echo "🎉 Happ updated to ${latest_version}."
+        report_updates "${installed_version} → ${latest_version}"
+    fi
+
+    return 0
+}
+
+header "Happ (deb) update"
+ensure_sudo
+step_fn "💻 Happ (deb): check and update" _update_happ
+footer
