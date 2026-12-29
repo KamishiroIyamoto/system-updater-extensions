@@ -1,0 +1,116 @@
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck disable=SC2034
+UI_NAME="hiddify-deb"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+REPO="hiddify/hiddify-app"
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+
+TMP_DIR="$(mktemp -d)"
+_script_cleanup() {
+    rm -rf "$TMP_DIR"
+}
+
+_get_installed_version() {
+    local version=""
+    for pkg in hiddify hiddify-app; do
+        if version="$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null)"; then
+            echo "$version"
+            return 0
+        fi
+    done
+    return 1
+}
+
+_update_hiddify() {
+    local installed_version
+    if ! installed_version="$(_get_installed_version)"; then
+        echo "❌ Hiddify is not installed via dpkg (tried: hiddify, hiddify-app)."
+        return 1
+    fi
+
+    echo "  Installed version: ${installed_version}"
+
+    local release_json
+    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+    if [[ -z "$release_json" ]]; then
+        echo "❌ Could not fetch release data from GitHub."
+        return 1
+    fi
+
+    local latest_version
+    latest_version="$(
+        echo "$release_json" \
+            | grep -m 1 '"tag_name"' \
+            | sed -E 's/.*"v?([^"]+)".*/\1/'
+    )"
+    if [[ -z "$latest_version" ]]; then
+        echo "❌ Could not parse the latest release tag."
+        return 1
+    fi
+
+    echo "  Latest version: ${latest_version}"
+
+    if dpkg --compare-versions "$installed_version" ge "$latest_version"; then
+        echo "✅ Already up to date."
+        return 0
+    fi
+
+    echo "  Update available: ${installed_version} → ${latest_version}"
+
+    local arch_alias
+    case "$(detect_arch)" in
+        amd64) arch_alias="x64" ;;
+        arm64) arch_alias="arm64" ;;
+        *)
+            echo "❌ Unsupported architecture: $(detect_arch)"
+            echo "  Hiddify provides .deb only for x64 and arm64."
+            return 1
+            ;;
+    esac
+
+    local asset_name="Hiddify-Debian-${arch_alias}.deb"
+    local asset_url
+    asset_url="$(
+        echo "$release_json" \
+            | grep -oE "https://[^\"]+/${asset_name}" \
+            | head -n 1
+    )"
+
+    if [[ -z "$asset_url" ]]; then
+        echo "❌ No .deb asset found for architecture: ${arch_alias} (expected ${asset_name})"
+        return 1
+    fi
+
+    local deb_path="${TMP_DIR}/${asset_name}"
+    echo "⬇️  Downloading: ${asset_url}"
+    curl -fsSL -o "$deb_path" "$asset_url" || {
+        echo "❌ Download failed."
+        return 1
+    }
+
+    echo "  Installing ${asset_name}..."
+    sudo apt install -y "$deb_path" || {
+        echo "❌ Installation failed."
+        return 1
+    }
+
+    local new_version
+    if new_version="$(_get_installed_version)"; then
+        echo "  Hiddify updated to ${new_version}."
+        report_updates "${installed_version} → ${new_version}"
+    else
+        echo "  Hiddify updated to ${latest_version}."
+        report_updates "${installed_version} → ${latest_version}"
+    fi
+
+    return 0
+}
+
+header "Hiddify (deb) update"
+ensure_sudo
+step_fn "📦 Hiddify (deb): check and update" _update_hiddify
+footer

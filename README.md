@@ -27,6 +27,7 @@ So once you install an extension from this repository, `u` runs it automatically
 |---|---|---|
 | `update-opencode-deb` | [OpenCode](https://github.com/anomalyco/opencode) | `apt`, `curl` |
 | `update-opencode-archive` | [OpenCode](https://github.com/anomalyco/opencode) | `curl` |
+| `update-hiddify-deb` | [Hiddify app](https://github.com/hiddify/hiddify-app) | `apt`, `curl` |
 | `update-rscode-deb` | [RSCode](https://github.com/rokartur/rscode) | `apt`, `curl` |
 | `update-ayugram-flatpak` | [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) | `flatpak`, `curl` |
 | `update-ipfs-desktop-deb` | [IPFS Desktop](https://github.com/ipfs/ipfs-desktop) | `apt`, `curl` |
