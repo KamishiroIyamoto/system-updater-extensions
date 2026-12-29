@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # shellcheck disable=SC2034
-UI_NAME="happ-deb"
+UI_NAME="happ-desktop-deb"
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/update-ui.sh"
 

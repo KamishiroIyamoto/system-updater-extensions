@@ -27,11 +27,12 @@ So once you install an extension from this repository, `u` runs it automatically
 |---|---|---|
 | `update-opencode-deb` | [OpenCode](https://github.com/anomalyco/opencode) | `apt`, `curl` |
 | `update-opencode-archive` | [OpenCode](https://github.com/anomalyco/opencode) | `curl` |
-| `update-happ-deb` | [Happ](https://github.com/Happ-proxy/happ-desktop) `.deb` | `apt`, `curl` |
-| `update-rscode-deb` | [RSCode](https://github.com/rokartur/rscode) `.deb` | `apt`, `curl` |
+| `update-rscode-deb` | [RSCode](https://github.com/rokartur/rscode) | `apt`, `curl` |
 | `update-ayugram-flatpak` | [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) | `flatpak`, `curl` |
-| `update-mtproxy-checker-gui-deb` | [MTProxy Checker GUI](https://github.com/KamishiroIyamoto/mtproxy-checker-gui) `.deb` | `apt`, `curl` |
-| `update-mtproxy-checker-deb` | [MTProxy Checker CLI](https://github.com/KamishiroIyamoto/mtproxy-checker) `.deb` | `apt`, `curl` |
+| `update-ipfs-desktop-deb` | [IPFS Desktop](https://github.com/ipfs/ipfs-desktop) | `apt`, `curl` |
+| `update-happ-desktop-deb` | [Happ Desktop](https://github.com/Happ-proxy/happ-desktop) | `apt`, `curl` |
+| `update-mtproxy-checker-gui-deb` | [MTProxy Checker GUI](https://github.com/KamishiroIyamoto/mtproxy-checker-gui) | `apt`, `curl` |
+| `update-mtproxy-checker-deb` | [MTProxy Checker CLI](https://github.com/KamishiroIyamoto/mtproxy-checker) | `apt`, `curl` |
 
 ---
 
