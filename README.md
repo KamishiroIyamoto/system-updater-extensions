@@ -33,6 +33,7 @@ So once you install an extension from this repository, `u` runs it automatically
 | `update-happ-desktop-deb` | [Happ Desktop](https://github.com/Happ-proxy/happ-desktop) | `apt`, `curl` |
 | `update-mtproxy-checker-gui-deb` | [MTProxy Checker GUI](https://github.com/KamishiroIyamoto/mtproxy-checker-gui) | `apt`, `curl` |
 | `update-mtproxy-checker-deb` | [MTProxy Checker CLI](https://github.com/KamishiroIyamoto/mtproxy-checker) | `apt`, `curl` |
+| `update-kafkalet-archive` | [kafkalet](https://github.com/sneiko/kafkalet) | `curl` |
 
 ---
 
