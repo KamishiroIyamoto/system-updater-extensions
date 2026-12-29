@@ -1,0 +1,141 @@
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck disable=SC2034
+UI_NAME="kubo-archive"
+# shellcheck source=/dev/null
+source "$HOME/.local/lib/update-ui.sh"
+
+REPO="ipfs/kubo"
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+BIN_NAME="ipfs"
+
+TMP_DIR="$(mktemp -d)"
+_script_cleanup() {
+    rm -rf "$TMP_DIR"
+}
+
+_find_installed_bin() {
+    local candidate
+    for candidate in \
+        "$(command -v "$BIN_NAME" 2>/dev/null || true)" \
+        "/usr/local/bin/$BIN_NAME" \
+        "$HOME/.local/bin/$BIN_NAME"
+    do
+        [[ -n "$candidate" && -x "$candidate" ]] && { echo "$candidate"; return 0; }
+    done
+    return 1
+}
+
+_get_version() {
+    local bin="$1"
+    "$bin" version 2>/dev/null \
+        | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' \
+        | head -n 1 \
+        || true
+}
+
+_update_kubo() {
+    local installed_bin
+    if ! installed_bin="$(_find_installed_bin)"; then
+        echo "❌ Kubo (ipfs) is not installed."
+        echo "  Looked in PATH, /usr/local/bin, $HOME/.local/bin"
+        return 1
+    fi
+
+    echo "  Installed binary: $installed_bin"
+
+    local current_version
+    current_version="$(_get_version "$installed_bin")"
+    if [[ -z "$current_version" ]]; then
+        echo "⚠️  Could not determine the installed version."
+    else
+        echo "  Current version: $current_version"
+    fi
+
+    local release_json
+    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+    if [[ -z "$release_json" ]]; then
+        echo "❌ Could not fetch release data from GitHub."
+        return 1
+    fi
+
+    local latest_version
+    latest_version="$(
+        echo "$release_json" \
+            | grep -m 1 '"tag_name"' \
+            | sed -E 's/.*"v?([^"]+)".*/\1/'
+    )"
+    if [[ -z "$latest_version" ]]; then
+        echo "❌ Could not parse the latest release tag."
+        return 1
+    fi
+
+    echo "  Latest version: $latest_version"
+
+    if [[ -n "$current_version" ]] && dpkg --compare-versions "$current_version" ge "$latest_version"; then
+        echo "✅ Already up to date."
+        return 0
+    fi
+
+    echo "  Update available: ${current_version:-unknown} → ${latest_version}"
+
+    local arch
+    arch="$(detect_arch)"
+    local asset_pattern="kubo_v${latest_version}_linux-${arch}.tar.gz"
+    local asset_url
+    asset_url="$(
+        echo "$release_json" \
+            | grep -oE "https://[^\"]+/${asset_pattern}" \
+            | head -n 1
+    )"
+
+    if [[ -z "$asset_url" ]]; then
+        echo "❌ No archive asset found for architecture: ${arch} (looked for ${asset_pattern})"
+        return 1
+    fi
+
+    local archive_path="$TMP_DIR/$asset_pattern"
+    echo "⬇️  Downloading: $asset_url"
+    curl -fsSL -o "$archive_path" "$asset_url" || {
+        echo "❌ Download failed."
+        return 1
+    }
+
+    echo "  Extracting..."
+    tar -xzf "$archive_path" -C "$TMP_DIR" || {
+        echo "❌ Extraction failed."
+        return 1
+    }
+
+    local extracted_bin
+    extracted_bin="$(find "$TMP_DIR" -type f -name "$BIN_NAME" -perm -111 | head -n 1)"
+    if [[ -z "$extracted_bin" ]]; then
+        echo "❌ Could not find an executable '${BIN_NAME}' inside the archive."
+        return 1
+    fi
+
+    echo "  Installing to $installed_bin"
+    if [[ "$installed_bin" == /usr/local/bin/* ]] || [[ "$installed_bin" == /usr/bin/* ]]; then
+        sudo install -m 0755 "$extracted_bin" "$installed_bin"
+    else
+        mkdir -p "$(dirname "$installed_bin")"
+        install -m 0755 "$extracted_bin" "$installed_bin"
+    fi
+
+    local new_version
+    new_version="$(_get_version "$installed_bin")"
+    if [[ -n "$new_version" ]]; then
+        echo "  Updated version: $new_version"
+        report_updates "${current_version:-unknown} → ${new_version}"
+    else
+        report_updates "${current_version:-unknown} → ${latest_version}"
+    fi
+
+    return 0
+}
+
+header "Kubo (archive) update"
+ensure_sudo
+step_fn "📦 Kubo (archive): check and update" _update_kubo
+footer
