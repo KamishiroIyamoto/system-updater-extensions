@@ -17,12 +17,7 @@ _script_cleanup() {
 }
 
 _get_installed_version() {
-    local version
-    if version="$(dpkg-query -W -f='${Version}' "$PKG_NAME" 2>/dev/null)"; then
-        echo "$version"
-        return 0
-    fi
-    return 1
+    deb_package_version "$PKG_NAME"
 }
 
 _update_mtproxy_checker_gui() {
@@ -39,7 +34,7 @@ _update_mtproxy_checker_gui() {
     echo "📦 Architecture: $arch"
 
     local release_json
-    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+    release_json="$(github_api_get "$API_URL" 2>/dev/null || true)"
 
     if [[ -z "$release_json" ]]; then
         echo "❌ Could not fetch release data from GitHub."
@@ -47,20 +42,21 @@ _update_mtproxy_checker_gui() {
     fi
 
     local latest_version
-    latest_version="$(
-        echo "$release_json" |
-            grep -m 1 '"tag_name"' |
-            sed -E 's/.*"v?([^"]+)".*/\1/'
-    )"
+    latest_version="$(github_release_tag "$release_json")"
 
     if [[ -z "$latest_version" ]]; then
         echo "❌ Could not parse the latest release tag."
         return 1
     fi
 
+    if [[ ! "$latest_version" =~ ^[0-9]+(\.[0-9]+)+([.-][0-9A-Za-z.-]+)?$ ]]; then
+        echo "❌ Latest release tag is not a valid version: $latest_version"
+        return 1
+    fi
+
     echo "🌐 Latest version:    $latest_version"
 
-    if dpkg --compare-versions "$installed_version" ge "$latest_version"; then
+    if deb_version_ge "$installed_version" "$latest_version"; then
         echo "✅ Already up to date."
         return 0
     fi
@@ -70,11 +66,7 @@ _update_mtproxy_checker_gui() {
     local asset_name="${PKG_NAME}_${latest_version}_linux_${arch}.deb"
 
     local deb_url
-    deb_url="$(
-        echo "$release_json" |
-            grep -oE "https://[^\"]+${asset_name}" |
-            head -n 1
-    )"
+    deb_url="$(github_release_asset_url "$release_json" "$asset_name" || true)"
 
     if [[ -z "$deb_url" ]]; then
         echo "❌ No ${asset_name} asset found in the latest release."
@@ -90,7 +82,7 @@ _update_mtproxy_checker_gui() {
     }
 
     echo "📦 Installing ${asset_name}..."
-    sudo apt install -y "$deb_file" || {
+    install_deb_package "$deb_file" || {
         echo "❌ Installation failed."
         return 1
     }
@@ -108,6 +100,5 @@ _update_mtproxy_checker_gui() {
 }
 
 header "MTProxy Checker GUI (deb) update"
-ensure_sudo
 step_fn "💻 MTProxy Checker GUI (deb): check and update" _update_mtproxy_checker_gui
 footer

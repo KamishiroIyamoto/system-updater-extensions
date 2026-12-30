@@ -16,12 +16,7 @@ _script_cleanup() {
 }
 
 _get_installed_version() {
-    local version
-    if version="$(dpkg-query -W -f='${Version}' "$PKG_NAME" 2>/dev/null)"; then
-        echo "$version"
-        return 0
-    fi
-    return 1
+    deb_package_version "$PKG_NAME"
 }
 
 _update_ipfs_desktop() {
@@ -38,18 +33,14 @@ _update_ipfs_desktop() {
     echo "  Architecture: ${arch}"
 
     local release_json
-    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+    release_json="$(github_api_get "$API_URL" 2>/dev/null || true)"
     if [[ -z "$release_json" ]]; then
         echo "❌ Could not fetch release data from GitHub."
         return 1
     fi
 
     local latest_version
-    latest_version="$(
-        echo "$release_json" \
-            | grep -m 1 '"tag_name"' \
-            | sed -E 's/.*"v?([^"]+)".*/\1/'
-    )"
+    latest_version="$(github_release_tag "$release_json")"
     if [[ -z "$latest_version" ]]; then
         echo "❌ Could not parse the latest release tag."
         return 1
@@ -63,7 +54,7 @@ _update_ipfs_desktop() {
 
     echo "  Latest version: ${latest_version}"
 
-    if dpkg --compare-versions "$installed_version" ge "$latest_version"; then
+    if deb_version_ge "$installed_version" "$latest_version"; then
         echo "✅ Already up to date."
         return 0
     fi
@@ -72,13 +63,14 @@ _update_ipfs_desktop() {
 
     local deb_url=""
     local matched_alias=""
-    for alias in $(detect_arch_aliases); do
-        deb_url="$(
-            echo "$release_json" \
-                | grep -oE "https://[^\"]+ipfs-desktop-[^\"]+-linux-${alias}\\.deb" \
-                | head -n 1
-        )"
-        if [[ -n "$deb_url" ]]; then
+    local asset_name=""
+    local alias
+    local -a arch_aliases=()
+    read -r -a arch_aliases <<< "$(detect_arch_aliases)"
+
+    for alias in "${arch_aliases[@]}"; do
+        asset_name="ipfs-desktop-${latest_version}-linux-${alias}.deb"
+        if deb_url="$(github_release_asset_url "$release_json" "$asset_name")"; then
             matched_alias="$alias"
             break
         fi
@@ -90,7 +82,6 @@ _update_ipfs_desktop() {
         return 1
     fi
 
-    local asset_name="ipfs-desktop-${latest_version}-linux-${matched_alias}.deb"
     local deb_file="${TMP_DIR}/${asset_name}"
 
     echo "⬇️  Downloading (${matched_alias}): ${deb_url}"
@@ -100,7 +91,7 @@ _update_ipfs_desktop() {
     }
 
     echo "  Installing ${asset_name}..."
-    sudo apt install -y "$deb_file" || {
+    install_deb_package "$deb_file" || {
         echo "❌ Installation failed."
         return 1
     }
@@ -118,6 +109,5 @@ _update_ipfs_desktop() {
 }
 
 header "IPFS Desktop (deb) update"
-ensure_sudo
 step_fn "📦 IPFS Desktop (deb): check and update" _update_ipfs_desktop
 footer

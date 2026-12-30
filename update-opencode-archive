@@ -28,7 +28,10 @@ _update_opencode() {
     fi
 
     echo "🚀 Running: $opencode_bin upgrade"
-    "$opencode_bin" upgrade
+    "$opencode_bin" upgrade || {
+        echo "❌ OpenCode update failed."
+        return 1
+    }
 
     local after=""
     after="$("$opencode_bin" --version 2>/dev/null || true)"
@@ -36,8 +39,10 @@ _update_opencode() {
         echo "📦 New version: $after"
     fi
 
-    if [[ -n "$before" && -n "$after" && "$before" != "$after" ]]; then
-        report_updates "$before → $after"
+    if [[ -n "$before" && -n "$after" && "$before" == "$after" ]]; then
+        echo "✅ Already up to date."
+    elif [[ -n "$after" && "$before" != "$after" ]]; then
+        report_updates "${before:-unknown} → $after"
     fi
 }
 

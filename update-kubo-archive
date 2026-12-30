@@ -54,26 +54,27 @@ _update_kubo() {
     fi
 
     local release_json
-    release_json="$(curl -fsSL "$API_URL" 2>/dev/null || true)"
+    release_json="$(github_api_get "$API_URL" 2>/dev/null || true)"
     if [[ -z "$release_json" ]]; then
         echo "❌ Could not fetch release data from GitHub."
         return 1
     fi
 
     local latest_version
-    latest_version="$(
-        echo "$release_json" \
-            | grep -m 1 '"tag_name"' \
-            | sed -E 's/.*"v?([^"]+)".*/\1/'
-    )"
+    latest_version="$(github_release_tag "$release_json")"
     if [[ -z "$latest_version" ]]; then
         echo "❌ Could not parse the latest release tag."
         return 1
     fi
 
+    if [[ ! "$latest_version" =~ ^[0-9]+(\.[0-9]+)+([.-][0-9A-Za-z.-]+)?$ ]]; then
+        echo "❌ Latest release tag is not a valid version: $latest_version"
+        return 1
+    fi
+
     echo "  Latest version: $latest_version"
 
-    if [[ -n "$current_version" ]] && dpkg --compare-versions "$current_version" ge "$latest_version"; then
+    if [[ -n "$current_version" ]] && version_ge "$current_version" "$latest_version"; then
         echo "✅ Already up to date."
         return 0
     fi
@@ -84,11 +85,7 @@ _update_kubo() {
     arch="$(detect_arch)"
     local asset_pattern="kubo_v${latest_version}_linux-${arch}.tar.gz"
     local asset_url
-    asset_url="$(
-        echo "$release_json" \
-            | grep -oE "https://[^\"]+/${asset_pattern}" \
-            | head -n 1
-    )"
+    asset_url="$(github_release_asset_url "$release_json" "$asset_pattern" || true)"
 
     if [[ -z "$asset_url" ]]; then
         echo "❌ No archive asset found for architecture: ${arch} (looked for ${asset_pattern})"
@@ -109,19 +106,17 @@ _update_kubo() {
     }
 
     local extracted_bin
-    extracted_bin="$(find "$TMP_DIR" -type f -name "$BIN_NAME" -perm -111 | head -n 1)"
+    extracted_bin="$(find "$TMP_DIR" -type f -name "$BIN_NAME" -perm -111 -print -quit)"
     if [[ -z "$extracted_bin" ]]; then
         echo "❌ Could not find an executable '${BIN_NAME}' inside the archive."
         return 1
     fi
 
     echo "  Installing to $installed_bin"
-    if [[ "$installed_bin" == /usr/local/bin/* ]] || [[ "$installed_bin" == /usr/bin/* ]]; then
-        sudo install -m 0755 "$extracted_bin" "$installed_bin"
-    else
-        mkdir -p "$(dirname "$installed_bin")"
-        install -m 0755 "$extracted_bin" "$installed_bin"
-    fi
+    install_binary_atomic "$extracted_bin" "$installed_bin" || {
+        echo "❌ Installation failed."
+        return 1
+    }
 
     local new_version
     new_version="$(_get_version "$installed_bin")"
@@ -136,6 +131,5 @@ _update_kubo() {
 }
 
 header "Kubo (archive) update"
-ensure_sudo
 step_fn "📦 Kubo (archive): check and update" _update_kubo
 footer

@@ -64,6 +64,11 @@ discover_extensions() {
         return 0
     fi
 
+    if ! command -v curl >/dev/null 2>&1; then
+        echo "❌ curl is required to fetch the extension list." >&2
+        return 1
+    fi
+
     local tree_json
     tree_json="$(curl "${AUTH_ARGS[@]}" -fsSL "${API_BASE}/git/trees/${BRANCH}" 2>/dev/null || true)"
 
@@ -132,6 +137,9 @@ Options:
   --all,  -a    Install every available extension (default)
   --help, -h    Show this help
 
+Environment:
+  GITHUB_TOKEN  Optional token to raise GitHub API rate limits.
+
 Examples:
   install.sh                        # install everything
   install.sh ayugram-flatpak        # install one specific method
@@ -153,11 +161,28 @@ install_extension() {
     local filename="update-${name}"
     local destination="${INSTALL_BIN}/${filename}"
 
+    local tmp_file
+    tmp_file="$(mktemp "${INSTALL_BIN}/.${filename}.XXXXXX")" || {
+        echo "❌ Failed to create a temporary file in ${INSTALL_BIN}." >&2
+        return 1
+    }
+
     if [[ -n "$LOCAL_SOURCE" && -f "${LOCAL_SOURCE}/${filename}" ]]; then
-        install -m 0755 "${LOCAL_SOURCE}/${filename}" "$destination"
-    else
-        curl "${AUTH_ARGS[@]}" -fsSL "${REPO_RAW}/${filename}" -o "$destination"
-        chmod +x "$destination"
+        if ! install -m 0755 "${LOCAL_SOURCE}/${filename}" "$tmp_file"; then
+            rm -f "$tmp_file"
+            echo "❌ Failed to install: ${filename}" >&2
+            return 1
+        fi
+    elif ! curl "${AUTH_ARGS[@]}" -fsSL "${REPO_RAW}/${filename}" -o "$tmp_file"; then
+        rm -f "$tmp_file"
+        echo "❌ Failed to download: ${filename}" >&2
+        return 1
+    fi
+
+    if ! chmod 0755 "$tmp_file" || ! mv -f "$tmp_file" "$destination"; then
+        rm -f "$tmp_file"
+        echo "❌ Failed to install: ${filename}" >&2
+        return 1
     fi
 
     echo "✅ Installed: ${destination}"
@@ -190,7 +215,22 @@ resolve_selection() {
         fi
     done
 
-    SELECTED=("${resolved[@]}")
+    local -a unique=()
+    local existing duplicate
+    for name in "${resolved[@]}"; do
+        duplicate=0
+        for existing in "${unique[@]}"; do
+            if [[ "$existing" == "$name" ]]; then
+                duplicate=1
+                break
+            fi
+        done
+        if (( duplicate == 0 )); then
+            unique+=("$name")
+        fi
+    done
+
+    SELECTED=("${unique[@]}")
 }
 
 # -----------------------------------------------------------------------------
@@ -244,7 +284,10 @@ else
     resolve_selection
 fi
 
-mkdir -p "$INSTALL_BIN"
+if ! mkdir -p "$INSTALL_BIN"; then
+    echo "❌ Could not create ${INSTALL_BIN}." >&2
+    exit 1
+fi
 
 echo "📦 Installing system-updater extensions..."
 echo ""
@@ -255,6 +298,12 @@ if [[ ! -f "$UI_LIB" ]]; then
     echo "   Install the core first:" >&2
     echo "   https://github.com/${REPO_OWNER}/system-updater" >&2
     echo ""
+elif ! grep -q 'github_release_tag' "$UI_LIB" 2>/dev/null; then
+    echo "⚠️  Warning: ${UI_LIB} is outdated." >&2
+    echo "   These extensions need the current plugin helper functions." >&2
+    echo "   Update the core first:" >&2
+    echo "   https://github.com/${REPO_OWNER}/system-updater" >&2
+    echo ""
 fi
 
 echo "Extensions to install:"
@@ -263,9 +312,16 @@ for name in "${SELECTED[@]}"; do
 done
 echo ""
 
+install_failures=0
 for name in "${SELECTED[@]}"; do
-    install_extension "$name"
+    install_extension "$name" || install_failures=$(( install_failures + 1 ))
 done
+
+if (( install_failures > 0 )); then
+    echo ""
+    echo "❌ Failed to install ${install_failures} extension(s)." >&2
+    exit 1
+fi
 
 echo ""
 echo "✅ Done."

@@ -7,7 +7,7 @@ available to everyone who uses the installer.
 
 If you only want a private `update-*` script on your own machine, you do not
 need this file - see the **Adding your own extension** section in
-[README.md](README.md). Local scripts are discovered by `u` automatically.
+[README.md](../README.md). Local scripts are discovered by `u` automatically.
 
 ---
 
@@ -26,12 +26,9 @@ git clone https://github.com/KamishiroIyamoto/system-updater-extensions.git
 cd system-updater-extensions
 ```
 
-Install ShellCheck:
-
-```bash
-sudo apt update
-sudo apt install shellcheck
-```
+Install ShellCheck using your distribution's package manager
+(for example, `sudo apt install shellcheck`, `sudo dnf install ShellCheck`,
+or `sudo pacman -S shellcheck`).
 
 Run the linter:
 
@@ -96,7 +93,7 @@ unwanted method with `UPDATE_SKIP_PLUGINS`.
 
 1. Fork this repository.
 2. Create `update-{package}-{method}` at the repository root.
-3. Make sure it follows the plugin contract in [README.md](README.md).
+3. Make sure it follows the plugin contract in [README.md](../README.md).
 4. Add a row to the **Available extensions** table in `README.md`.
 5. Open a pull request.
 
@@ -120,6 +117,14 @@ extensions** table in `README.md`.
 - Use the shared UI library.
 - Do not call `exit` inside the update function.
 - Do not set a custom `trap EXIT`; use `_script_cleanup()` instead.
+- Do not call `sudo` directly; use `as_root`, and request sudo with
+  `ensure_sudo || return 1` only when privileged work is actually needed.
+- Parse GitHub API responses with `github_api_get`, `github_release_tag`,
+  and `github_release_asset_url`; avoid GNU-only `grep -P` and fragile
+  JSON line assumptions.
+- Use `version_ge` for archive versions and `deb_version_ge`,
+  `deb_package_version`, `install_deb_package` for `.deb` extensions.
+- Use `install_binary_atomic` when replacing binaries that may be running.
 - Prefer `✅` for success, `❌` for failure, `⚠️` for warnings.
 - Do not use `✓`, `✗`, `◆`, `⚠`, `⏳`.
 - Call `report_updates "..."` only when the package was actually updated.
